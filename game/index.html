@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lullock — the bedtime puzzle that dims you to sleep</title>
+<style>
+  :root{
+    --ink:#e8e4d8;
+    --ink-dim:#b9b4a4;
+    --gold:#e6c98a;
+    --panel:rgba(20,24,44,.55);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:#0b1026;
+    color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;
+    overflow:hidden;
+    -webkit-user-select:none;user-select:none;
+  }
+  /* The night itself: two slow gradients + a veil that deepens with every phase. */
+  #sky{
+    position:fixed;inset:0;
+    background:
+      radial-gradient(120% 90% at 50% 0%, #2a3560 0%, #141a38 45%, #0b1026 100%);
+    transition:filter 6s ease;
+  }
+  #veil{
+    position:fixed;inset:0;background:#04050d;opacity:0;
+    transition:opacity 8s ease;pointer-events:none;
+  }
+  #stars{position:fixed;inset:0;transition:opacity 8s ease}
+  #stars i{
+    position:absolute;border-radius:50%;background:#fff;
+    animation:twinkle 7s ease-in-out infinite;
+  }
+  @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:.9}}
+  #moon-glow{
+    position:fixed;left:50%;top:16%;width:340px;height:340px;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(230,201,138,.28) 0%,rgba(230,201,138,.07) 45%,transparent 70%);
+    border-radius:50%;pointer-events:none;transition:opacity 8s ease;
+  }
+  main{
+    position:relative;height:100%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;
+  }
+  h1{
+    font-weight:400;letter-spacing:.35em;text-transform:uppercase;
+    font-size:clamp(22px,4vw,34px);color:var(--ink);
+  }
+  h1 span{display:block;font-size:.42em;letter-spacing:.28em;color:var(--ink-dim);margin-top:10px;text-transform:none;font-style:italic}
+  #phase{
+    font-style:italic;color:var(--gold);font-size:clamp(15px,2.4vw,19px);
+    min-height:1.4em;letter-spacing:.08em;
+  }
+  #hint{color:var(--ink-dim);font-size:15px;font-style:italic;max-width:46ch;line-height:1.7}
+  /* The dial */
+  #dial-wrap{position:relative;width:min(72vmin,460px);height:min(72vmin,460px)}
+  #dial{
+    position:absolute;inset:0;border-radius:50%;
+    border:1px solid rgba(232,228,216,.22);
+    background:radial-gradient(circle,rgba(42,53,96,.35) 0%,rgba(11,16,38,.15) 70%);
+    box-shadow:0 0 60px rgba(0,0,0,.45), inset 0 0 40px rgba(0,0,0,.35);
+    cursor:grab;touch-action:none;
+  }
+  #dial:active{cursor:grabbing}
+  #dial .ring{
+    position:absolute;border-radius:50%;border:1px dashed rgba(232,228,216,.16);
+  }
+  #dial .ring.r1{inset:14%}
+  #dial .ring.r2{inset:27%}
+  #dial .tick{
+    position:absolute;left:50%;top:0;width:2px;height:12px;margin-left:-1px;
+    background:rgba(232,228,216,.35);transform-origin:50% 230px;
+  }
+  /* The one slow piece: a crescent that drifts on its own and waits to be guided. */
+  #piece{
+    position:absolute;left:50%;top:50%;width:120px;height:120px;
+    margin:-60px 0 0 -60px;pointer-events:none;
+  }
+  #piece .crescent{
+    position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 62% 42%, #f4ead0 0%, #e6c98a 55%, #c9a86a 100%);
+    box-shadow:0 0 34px rgba(230,201,138,.55);
+    -webkit-mask:radial-gradient(circle at 68% 38%, transparent 52%, #000 54%);
+    mask:radial-gradient(circle at 68% 38%, transparent 52%, #000 54%);
+  }
+  #piece .notch{
+    position:absolute;left:50%;top:-14px;width:2px;height:16px;margin-left:-1px;
+    background:var(--gold);
+  }
+  /* The star it must meet. */
+  #target{
+    position:absolute;left:50%;top:6px;width:26px;height:26px;margin-left:-13px;
+    color:var(--gold);font-size:26px;line-height:1;pointer-events:none;
+    text-shadow:0 0 14px rgba(230,201,138,.9);
+    animation:twinkle 5s ease-in-out infinite;
+  }
+  #target::before{content:"✦"}
+  #progress{
+    display:flex;gap:14px;align-items:center;justify-content:center;
+  }
+  #progress i{
+    width:9px;height:9px;border-radius:50%;
+    border:1px solid var(--gold);display:block;transition:background 2s ease;
+  }
+  #progress i.done{background:var(--gold);box-shadow:0 0 10px rgba(230,201,138,.8)}
+  button{
+    font-family:inherit;font-style:italic;font-size:17px;letter-spacing:.06em;
+    color:var(--ink);background:var(--panel);
+    border:1px solid rgba(232,228,216,.4);border-radius:999px;
+    padding:12px 30px;cursor:pointer;transition:opacity 1s ease, border-color .6s ease;
+  }
+  button:hover{border-color:var(--gold)}
+  button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+  /* Breathing close */
+  #breath{display:none;flex-direction:column;align-items:center;gap:22px}
+  #orb{
+    width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle at 50% 40%, #f6ecd4 0%, #e6c98a 55%, #b99a5e 100%);
+    box-shadow:0 0 70px rgba(230,201,138,.5);
+    transform:scale(.72);
+  }
+  #breath-word{font-size:clamp(20px,3.4vw,27px);font-style:italic;color:var(--ink);min-height:1.4em}
+  #breath-count{color:var(--ink-dim);font-style:italic;font-size:15px}
+  #goodnight{display:none;flex-direction:column;align-items:center;gap:18px}
+  #goodnight p{font-style:italic;font-size:clamp(19px,3vw,24px);color:var(--ink)}
+  #goodnight small{color:var(--ink-dim);font-style:italic}
+  .hidden{display:none !important}
+  #sound-note{position:fixed;bottom:14px;left:0;right:0;text-align:center;
+    color:rgba(185,180,164,.75);font-size:12.5px;font-style:italic;letter-spacing:.05em}
+  @media (prefers-reduced-motion:reduce){
+    #stars i,#target{animation:none}
+    #sky,#veil,#stars,#moon-glow{transition-duration:2s}
+  }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<div id="stars" aria-hidden="true"></div>
+<div id="moon-glow" aria-hidden="true"></div>
+<div id="veil" aria-hidden="true"></div>
+
+<main id="stage">
+  <h1>Lullock<span>the bedtime puzzle that dims you to sleep</span></h1>
+  <p id="phase" aria-live="polite">Dusk — the night is still awake</p>
+
+  <div id="dial-wrap">
+    <div id="dial" role="application" aria-label="Moon dial. Drag slowly, or use the left and right arrow keys, to turn the crescent to the star.">
+      <div class="ring r1"></div>
+      <div class="ring r2"></div>
+      <div id="target" aria-hidden="true"></div>
+      <div id="piece"><div class="crescent"></div><div class="notch"></div></div>
+    </div>
+  </div>
+
+  <div id="progress" aria-hidden="true"><i></i><i></i><i></i></div>
+  <p id="hint">One slow turn. Guide the crescent to the star —<br>there is nothing to win, and nowhere to hurry to.</p>
+  <button id="begin" type="button">Begin the wind-down</button>
+  <button id="again" type="button" class="hidden">Begin again, gently</button>
+
+  <div id="breath" aria-live="polite">
+    <div id="orb"></div>
+    <p id="breath-word">Breathe in…</p>
+    <p id="breath-count">Breath one of three</p>
+  </div>
+
+  <div id="goodnight">
+    <p>Goodnight.</p>
+    <small>The dial will keep turning, slowly, whenever you need it.</small>
+  </div>
+</main>
+<p id="sound-note">Sound is a soft hum that fades as the night deepens. It starts only when you begin.</p>
+
+<script>
+(function(){
+  "use strict";
+  var TAU = Math.PI * 2;
+  var $ = function(id){ return document.getElementById(id); };
+  var dial = $("dial"), piece = $("piece"), veil = $("veil"),
+      stars = $("stars"), glow = $("moon-glow"), phaseEl = $("phase"),
+      hint = $("hint"), beginBtn = $("begin"), againBtn = $("again"),
+      breathBox = $("breath"), orb = $("orb"), breathWord = $("breath-word"),
+      breathCount = $("breath-count"), goodnight = $("goodnight"),
+      progressDots = Array.prototype.slice.call(document.querySelectorAll("#progress i"));
+
+  /* ---------- stars ---------- */
+  var frag = document.createDocumentFragment();
+  for (var s = 0; s < 90; s++){
+    var st = document.createElement("i");
+    var size = (Math.random() * 1.8 + 0.8).toFixed(1);
+    st.style.width = size + "px"; st.style.height = size + "px";
+    st.style.left = (Math.random() * 100).toFixed(2) + "%";
+    st.style.top = (Math.random() * 100).toFixed(2) + "%";
+    st.style.animationDelay = (Math.random() * 7).toFixed(1) + "s";
+    frag.appendChild(st);
+  }
+  stars.appendChild(frag);
+
+  /* ---------- dial ticks ---------- */
+  (function(){
+    var r = dial.getBoundingClientRect();
+    var radius = (r.width / 2) || 230;
+    for (var i = 0; i < 12; i++){
+      var t = document.createElement("div");
+      t.className = "tick"; t.style.transformOrigin = "50% " + radius + "px";
+      t.style.transform = "rotate(" + (i * 30) + "deg)";
+      dial.appendChild(t);
+    }
+  })();
+
+  /* ---------- state ---------- */
+  var PHASES = [
+    { name:"Dusk — the night is still awake",       veil:0.00, stars:1.00, glow:1.00, hum:0.16, drift:0.055 },
+    { name:"Nightfall — the room is getting quiet", veil:0.28, stars:0.72, glow:0.75, hum:0.10, drift:0.042 },
+    { name:"Deep night — nearly asleep now",        veil:0.52, stars:0.45, glow:0.50, hum:0.05, drift:0.030 }
+  ];
+  var phase = 0;              // 0..2, advances on each alignment
+  var angle = -Math.PI * 0.72; // crescent position, radians
+  var targetAngle = 0;        // star sits at the top
+  var dragging = false;
+  var started = false;
+  var settled = false;        // true while the piece rests on the star
+  var lastTick = performance.now();
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------- sound: one soft pad, generated, no files ---------- */
+  var audio = null, padGain = null, chimeGain = null;
+  function initAudio(){
+    if (audio) return;
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audio = new AC();
+      padGain = audio.createGain(); padGain.gain.value = 0;
+      padGain.connect(audio.destination);
+      [110.00, 164.81, 220.00].forEach(function(freq, i){
+        var o = audio.createOscillator();
+        o.type = i === 2 ? "sine" : "triangle";
+        o.frequency.value = freq;
+        o.detune.value = (i - 1) * 3;
+        var g = audio.createGain(); g.gain.value = i === 2 ? 0.5 : 0.33;
+        o.connect(g); g.connect(padGain); o.start();
+      });
+      var lfo = audio.createOscillator(); lfo.frequency.value = 0.07;
+      var lfoGain = audio.createGain(); lfoGain.gain.value = 0.03;
+      lfo.connect(lfoGain); lfoGain.connect(padGain.gain); lfo.start();
+      chimeGain = audio.createGain(); chimeGain.gain.value = 0.9;
+      chimeGain.connect(audio.destination);
+    }catch(e){ audio = null; }
+  }
+  function setHum(level){
+    if (!audio || !padGain) return;
+    padGain.gain.cancelScheduledValues(audio.currentTime);
+    padGain.gain.setTargetAtTime(level, audio.currentTime, 2.5);
+  }
+  function chime(){
+    if (!audio) return;
+    [523.25, 783.99].forEach(function(freq, i){
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      var t = audio.currentTime + i * 0.18;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+      o.connect(g); g.connect(chimeGain);
+      o.start(t); o.stop(t + 2.6);
+    });
+  }
+
+  /* ---------- rendering ---------- */
+  function render(){
+    piece.style.transform = "rotate(" + angle + "rad)";
+  }
+  function applyPhase(){
+    var p = PHASES[phase];
+    veil.style.opacity = p.veil;
+    stars.style.opacity = p.stars;
+    glow.style.opacity = p.glow;
+    phaseEl.textContent = p.name;
+    setHum(p.hum);
+    progressDots.forEach(function(d, i){ d.classList.toggle("done", i < phase); });
+  }
+  function norm(a){
+    while (a > Math.PI) a -= TAU;
+    while (a < -Math.PI) a += TAU;
+    return a;
+  }
+  function nearTarget(){
+    return Math.abs(norm(angle - targetAngle)) < 0.09;
+  }
+
+  /* ---------- the slow turn ---------- */
+  function frame(now){
+    var dt = Math.min((now - lastTick) / 1000, 0.1);
+    lastTick = now;
+    if (started && !dragging && !settled){
+      angle += PHASES[phase].drift * dt * (reduceMotion ? 0.5 : 1);
+    }
+    if (started && !settled && nearTarget()){
+      settled = true;
+      onAlign();
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  function onAlign(){
+    chime();
+    if (phase < 2){
+      phase++;
+      var next = ["Nightfall — the room is getting quiet",
+                  "Deep night — nearly asleep now"][phase - 1];
+      hint.textContent = "Settled. " + next + " — guide the crescent round once more.";
+      setTimeout(function(){
+        applyPhase();
+        if (dragging){
+          // Don't fight the player's hand: reset once they let go.
+          var waitForRelease = function(){ angle = -Math.PI * 0.72; settled = false; };
+          dial.addEventListener("pointerup", waitForRelease, { once:true });
+          dial.addEventListener("pointercancel", waitForRelease, { once:true });
+        } else {
+          angle = -Math.PI * 0.72; settled = false;
+        }
+      }, 2600);
+    } else {
+      setTimeout(closeSession, 2200);
+    }
+  }
+
+  /* ---------- closing: three slow breaths ---------- */
+  function closeSession(){
+    dial.style.transition = "opacity 3s ease"; dial.style.opacity = "0";
+    hint.classList.add("hidden"); againBtn.classList.add("hidden");
+    progressDots.forEach(function(d){ d.classList.add("done"); });
+    phaseEl.textContent = "Deep night — time to breathe";
+    veil.style.opacity = "0.62"; stars.style.opacity = "0.3"; glow.style.opacity = "0.35";
+    setHum(0.0);
+    breathBox.style.display = "flex";
+    var breaths = ["one","two","three"];
+    var b = 0;
+    function oneBreath(){
+      if (b >= 3){ finish(); return; }
+      breathCount.textContent = "Breath " + breaths[b] + " of three";
+      breathWord.textContent = "Breathe in…";
+      orb.style.transition = "transform 4s ease-in-out";
+      orb.style.transform = "scale(1.25)";
+      setTimeout(function(){
+        breathWord.textContent = "…and breathe out";
+        orb.style.transition = "transform 7s ease-in-out";
+        orb.style.transform = "scale(0.72)";
+        setTimeout(function(){ b++; oneBreath(); }, 7200);
+      }, 4200);
+    }
+    oneBreath();
+  }
+  function finish(){
+    breathBox.style.display = "none";
+    goodnight.style.display = "flex";
+    againBtn.classList.remove("hidden");
+    phaseEl.textContent = "Goodnight";
+    veil.style.opacity = "0.7";
+  }
+
+  /* ---------- input: drag, nudge, keys ---------- */
+  function angleFromEvent(e){
+    var r = dial.getBoundingClientRect();
+    var x = e.clientX - (r.left + r.width / 2);
+    var y = e.clientY - (r.top + r.height / 2);
+    return Math.atan2(x, -y);
+  }
+  dial.addEventListener("pointerdown", function(e){
+    if (!started) return;
+    dragging = true; settled = false;
+    dial.setPointerCapture(e.pointerId);
+    angle = angleFromEvent(e);
+  });
+  dial.addEventListener("pointermove", function(e){
+    if (!dragging) return;
+    angle = angleFromEvent(e);
+  });
+  dial.addEventListener("pointerup", function(){ dragging = false; });
+  dial.addEventListener("pointercancel", function(){ dragging = false; });
+  document.addEventListener("keydown", function(e){
+    if (!started) return;
+    if (e.key === "ArrowLeft"){ angle -= 0.06; settled = false; }
+    if (e.key === "ArrowRight"){ angle += 0.06; settled = false; }
+  });
+
+  /* ---------- begin / again ---------- */
+  beginBtn.addEventListener("click", function(){
+    initAudio();
+    if (audio && audio.state === "suspended") audio.resume();
+    started = true;
+    beginBtn.classList.add("hidden");
+    hint.textContent = "The crescent is turning, slowly. Guide it to the star when you are ready.";
+    applyPhase();
+    setHum(PHASES[0].hum);
+    requestAnimationFrame(frame);
+  });
+  againBtn.addEventListener("click", function(){
+    goodnight.style.display = "none";
+    againBtn.classList.add("hidden");
+    dial.style.transition = ""; dial.style.opacity = "1";
+    hint.classList.remove("hidden");
+    phase = 0; angle = -Math.PI * 0.72; settled = false; started = true;
+    hint.textContent = "One slow turn. Guide the crescent to the star — there is nothing to win, and nowhere to hurry to.";
+    applyPhase();
+  });
+
+  render();
+  applyPhase();
+})();
+</script>
+</body>
+</html>
